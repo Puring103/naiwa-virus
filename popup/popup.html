@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>奶蛙躲猫猫</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <div class="brand-avatar" id="brandAvatar">
+          <img src="../icons/icon128.png" alt="奶蛙头像" style="width:100%;height:100%;object-fit:cover;display:block;" />
+        </div>
+        <div>
+          <h1>奶蛙躲猫猫</h1>
+          <p class="subtitle">深度潜伏 · 无限补藏 · 轻音大笑</p>
+        </div>
+      </div>
+      <label class="switch" title="启用或暂停插件">
+        <input type="checkbox" id="enabledToggle" checked />
+        <span class="slider"></span>
+      </label>
+    </header>
+
+    <section class="stats-row">
+      <div class="stat-card">
+        <span class="stat-label">本页潜伏中</span>
+        <strong class="stat-value" id="hiddenCount">-</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">累计抓获</span>
+        <strong class="stat-value accent" id="caughtCount">0</strong>
+      </div>
+    </section>
+
+    <section class="actions-row">
+      <button class="btn btn-primary" id="rehideBtn">重新藏一轮</button>
+      <button class="btn btn-secondary" id="hintBtn">提示一只</button>
+      <button class="btn btn-ghost" id="restoreBtn">全部复原</button>
+    </section>
+
+    <section class="panel">
+      <div class="field">
+        <label for="modeSelect">藏匿范围</label>
+        <select id="modeSelect">
+          <option value="mixed">全能混搭（Logo/标题/视频/背景/文字/探头）</option>
+          <option value="image">图片与视频（Logo/视频封面/封面图/头像）</option>
+          <option value="text">文字潜伏（标题/字符画/句中夹缝/水印）</option>
+          <option value="peek">角落与背景（多向探头升起 + 背景暗藏）</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="toneSelect">色彩风格</label>
+        <select id="toneSelect">
+          <option value="auto">智能混搭（场景融合 + 黑白版）</option>
+          <option value="bw">全员黑白版（纸面/暗黑深度融合）</option>
+          <option value="vivid">原版鲜亮色</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="camouflageSelect">隐蔽深度</label>
+        <select id="camouflageSelect">
+          <option value="subtle">深度隐藏（默认，更难发现）</option>
+          <option value="adaptive">自然融合</option>
+          <option value="vivid">清晰显眼</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="targetCountSelect">每页同时保持数量</label>
+        <select id="targetCountSelect">
+          <option value="1">1 只</option>
+          <option value="3">3 只（推荐）</option>
+          <option value="5">5 只（热闹）</option>
+          <option value="8">8 只（满页找蛙）</option>
+        </select>
+      </div>
+
+      <div class="field-inline">
+        <span>抓一只自动补藏新一只</span>
+        <label class="switch small">
+          <input type="checkbox" id="respawnToggle" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="field-inline">
+        <span>流式刷新/下拉自动增藏</span>
+        <label class="switch small">
+          <input type="checkbox" id="streamToggle" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="field-inline">
+        <span>大笑原声音效</span>
+        <label class="switch small">
+          <input type="checkbox" id="soundToggle" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="field">
+        <label for="volumeRange">笑声音量：<span id="volumeLabel">30%</span></label>
+        <input type="range" id="volumeRange" min="5" max="100" step="5" value="30" />
+      </div>
+
+      <div class="field-inline" id="hostRow">
+        <span id="hostLabel">在当前网站启用</span>
+        <label class="switch small">
+          <input type="checkbox" id="hostToggle" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+    </section>
+
+    <details class="custom-panel">
+      <summary>自定义素材（图片 / GIF / MP3）</summary>
+      <div class="custom-body">
+        <div class="upload-row">
+          <span>凝视伪装图</span>
+          <div class="upload-controls">
+            <label class="mini-btn">上传<input type="file" id="idleFileInput" accept="image/*" hidden /></label>
+            <button class="mini-btn ghost" id="clearIdleBtn">默认</button>
+          </div>
+        </div>
+        <div class="upload-row">
+          <span>捧腹大笑图/GIF</span>
+          <div class="upload-controls">
+            <label class="mini-btn">上传<input type="file" id="laughFileInput" accept="image/*" hidden /></label>
+            <button class="mini-btn ghost" id="clearLaughBtn">默认</button>
+          </div>
+        </div>
+        <div class="upload-row">
+          <span>大笑音频 MP3/WAV</span>
+          <div class="upload-controls">
+            <label class="mini-btn">上传<input type="file" id="audioFileInput" accept="audio/*" hidden /></label>
+            <button class="mini-btn ghost" id="clearAudioBtn">默认</button>
+          </div>
+        </div>
+        <p class="hint-text" id="customStatus">当前使用内置原版奶蛙图像、24 帧透明大笑动画与轻音版原声 MP3。</p>
+      </div>
+    </details>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

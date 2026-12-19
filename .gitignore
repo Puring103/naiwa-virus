@@ -1,0 +1,10 @@
+.DS_Store
+node_modules/
+*.log
+*.tmp.mp4
+/tmp/
+promo/keyframes/
+promo/*.mp4
+promo/probe_sites.js
+promo/record_real_promo.js
+promo/assemble_real_video.swift
