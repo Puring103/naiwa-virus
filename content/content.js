@@ -270,7 +270,7 @@
     img.src = settings.customIdleImage || window.NaiwaAssets.getImageUrl('headStare');
     img.alt = '';
     const visuals = applyVisualStyle(img, bgColor, {
-      preferStealthBw: Math.random() < 0.25
+      forceBw: settings.toneStyle === 'bw' || Math.random() < 0.50
     });
     token.appendChild(img);
 
@@ -381,10 +381,17 @@
   function disguisePageBgLurk(container) {
     const bgColor = getEffectiveBackgroundColor(container);
     const origPos = container.style.position;
+    const origOverflow = container.style.overflow;
     let changedPos = false;
-    if (window.getComputedStyle(container).position === 'static') {
+    let changedOverflow = false;
+    const cs = window.getComputedStyle(container);
+    if (cs.position === 'static') {
       container.style.position = 'relative';
       changedPos = true;
+    }
+    if (cs.overflow !== 'hidden' && cs.overflow !== 'clip') {
+      container.style.overflow = 'hidden';
+      changedOverflow = true;
     }
 
     const lurk = document.createElement('div');
@@ -424,6 +431,7 @@
         lurk.removeEventListener('click', onInteract, true);
         lurk.remove();
         if (changedPos) container.style.position = origPos;
+        if (changedOverflow) container.style.overflow = origOverflow;
       }
     });
   }
@@ -691,7 +699,7 @@
     img.src = settings.customIdleImage || window.NaiwaAssets.getImageUrl(Math.random() < 0.7 ? 'headStare' : 'stareFull');
     img.alt = '';
     const visuals = applyVisualStyle(img, bgColor, {
-      preferStealthBw: Math.random() < 0.25
+      forceBw: settings.toneStyle === 'bw' || Math.random() < 0.50
     });
     token.appendChild(img);
 
@@ -736,10 +744,17 @@
   function disguiseTextWatermark(el) {
     const bgColor = getEffectiveBackgroundColor(el);
     const origPos = el.style.position;
+    const origOverflow = el.style.overflow;
     let changedPos = false;
-    if (window.getComputedStyle(el).position === 'static') {
+    let changedOverflow = false;
+    const cs = window.getComputedStyle(el);
+    if (cs.position === 'static') {
       el.style.position = 'relative';
       changedPos = true;
+    }
+    if (cs.overflow !== 'hidden' && cs.overflow !== 'clip') {
+      el.style.overflow = 'hidden';
+      changedOverflow = true;
     }
 
     const mark = document.createElement('div');
@@ -777,6 +792,7 @@
         mark.remove();
         el.removeAttribute('data-nl-disguised');
         if (changedPos) el.style.position = origPos;
+        if (changedOverflow) el.style.overflow = origOverflow;
       }
     });
   }
@@ -797,10 +813,18 @@
   function disguiseEdgePeek(container, direction = 'rise-bottom-right') {
     const bgColor = getEffectiveBackgroundColor(container);
     const origPos = container.style.position;
+    const origOverflow = container.style.overflow;
     let changedPos = false;
-    if (window.getComputedStyle(container).position === 'static') {
+    let changedOverflow = false;
+    const cs = window.getComputedStyle(container);
+    if (cs.position === 'static') {
       container.style.position = 'relative';
       changedPos = true;
+    }
+    // Strictly clip edge-peek inside its container so it never sticks outside covers/cards!
+    if (cs.overflow !== 'hidden' && cs.overflow !== 'clip') {
+      container.style.overflow = 'hidden';
+      changedOverflow = true;
     }
 
     const peek = document.createElement('div');
@@ -832,6 +856,7 @@
         peek.remove();
         container.removeAttribute('data-nl-disguised');
         if (changedPos) container.style.position = origPos;
+        if (changedOverflow) container.style.overflow = origOverflow;
       }
     });
   }
@@ -890,7 +915,7 @@
       : Math.max(1, Number(settings.targetCount) || 3);
 
     const delay = isGame
-      ? Math.max(950, 1800 - gameWaveCount * 90)
+      ? 260
       : (2200 + Math.floor(Math.random() * 1400));
 
     const tid = setTimeout(() => {
@@ -914,8 +939,8 @@
         return;
       }
 
-      // Gradually spread the virus: replace one real DOM element at a time instead of all at once!
-      const staggerMs = isGame ? Math.max(260, 480 - gameWaveCount * 18) : 400;
+      // Gently replace one real element right after each click so growth feels 100% tied to player action!
+      const staggerMs = 240;
       picks.forEach((t, idx) => {
         if (idx === 0) {
           try { applyTarget(t); } catch (_) {}
@@ -1024,12 +1049,11 @@
     // Do NOT mutate/remove `keyEl` before the laugh finishes; keep stage always visible above everything
     activeRecords.delete(keyEl);
 
-    // Game escalation: first click starts the virus; each click slowly replaces MORE real DOM elements!
+    // Strict 1-to-1 player-click escalation: EVERY click increases the replaced count by +1!
     if (settings.gameMode !== false) {
       gameStarted = true;
       gameWaveCount += 1;
-      const stepBoost = gameWaveCount <= 4 ? 1 : (gameWaveCount <= 8 ? 2 : 3);
-      gameTargetActive = Math.min(MAX_DOM_REPLACE_CAP, Math.max(gameTargetActive + stepBoost, activeRecords.size + 1 + stepBoost));
+      gameTargetActive = Math.min(MAX_DOM_REPLACE_CAP, gameTargetActive + 1);
     }
 
     incrementCaughtCount().then(updateBadge);

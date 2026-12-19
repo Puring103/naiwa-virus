@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "奶龙病毒 (Nailong Virus)",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "点掉一只奶龙后，它会慢慢把网页上的真实按钮、Logo、标题、头像、封面与文字越换越多，直到整个网页被奶龙感染！按 Esc 或点「全部复原」可瞬间清毒。",
   "permissions": [
     "storage",
