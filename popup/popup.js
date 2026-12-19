@@ -1,10 +1,11 @@
 const DEFAULT_SETTINGS = {
   enabled: true,
   mode: 'mixed',
-  targetCount: 3,
+  targetCount: 1,
+  gameMode: true,
   autoRespawn: true,
   streamSpawn: true,
-  camouflageLevel: 'subtle',
+  camouflageLevel: 'adaptive',
   toneStyle: 'auto',
   soundEnabled: true,
   volume: 0.30,
@@ -30,6 +31,7 @@ const els = {
   toneSelect: document.getElementById('toneSelect'),
   camouflageSelect: document.getElementById('camouflageSelect'),
   targetCountSelect: document.getElementById('targetCountSelect'),
+  gameModeToggle: document.getElementById('gameModeToggle'),
   respawnToggle: document.getElementById('respawnToggle'),
   streamToggle: document.getElementById('streamToggle'),
   soundToggle: document.getElementById('soundToggle'),
@@ -58,7 +60,8 @@ function renderSettingsUI() {
   els.modeSelect.value = currentSettings.mode || 'mixed';
   els.toneSelect.value = currentSettings.toneStyle || 'auto';
   els.camouflageSelect.value = currentSettings.camouflageLevel || 'subtle';
-  els.targetCountSelect.value = String(currentSettings.targetCount || 3);
+  els.targetCountSelect.value = String(currentSettings.targetCount || 1);
+  els.gameModeToggle.checked = currentSettings.gameMode !== false;
   els.respawnToggle.checked = Boolean(currentSettings.autoRespawn);
   els.streamToggle.checked = Boolean(currentSettings.streamSpawn);
   els.soundToggle.checked = Boolean(currentSettings.soundEnabled);
@@ -142,7 +145,8 @@ async function init() {
   els.modeSelect.addEventListener('change', () => saveAndNotify({ mode: els.modeSelect.value }));
   els.toneSelect.addEventListener('change', () => saveAndNotify({ toneStyle: els.toneSelect.value }));
   els.camouflageSelect.addEventListener('change', () => saveAndNotify({ camouflageLevel: els.camouflageSelect.value }));
-  els.targetCountSelect.addEventListener('change', () => saveAndNotify({ targetCount: Number(els.targetCountSelect.value) || 3 }));
+  els.targetCountSelect.addEventListener('change', () => saveAndNotify({ targetCount: Number(els.targetCountSelect.value) || 1 }));
+  els.gameModeToggle.addEventListener('change', () => saveAndNotify({ gameMode: els.gameModeToggle.checked }));
   els.respawnToggle.addEventListener('change', () => saveAndNotify({ autoRespawn: els.respawnToggle.checked }));
   els.streamToggle.addEventListener('change', () => saveAndNotify({ streamSpawn: els.streamToggle.checked }));
   els.soundToggle.addEventListener('change', () => saveAndNotify({ soundEnabled: els.soundToggle.checked }));

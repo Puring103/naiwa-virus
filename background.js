@@ -1,11 +1,12 @@
-// Background service worker: manages badge count and default settings (v1.4)
+// Background service worker: manages badge count and default settings (v2.0)
 const DEFAULT_SETTINGS = {
   enabled: true,
   mode: 'mixed', // 'mixed' | 'image' | 'text' | 'peek'
-  targetCount: 3, // Default 3 active per page
+  targetCount: 1, // Starts with 1 sneaky Naiwa; clicking it begins the escalating game!
+  gameMode: true, // Each catch spawns more until the entire screen is filled!
   autoRespawn: true, // Spawn a new Naiwa in a fresh spot after catching one!
   streamSpawn: true, // Automatically hide fresh Naiwas as infinite-scroll / streaming feeds load!
-  camouflageLevel: 'subtle', // Deeper stealth by default!
+  camouflageLevel: 'adaptive', // Mostly colorful Naiwas, subtle B&W only for stealth spots
   toneStyle: 'auto', // 'auto' | 'bw' | 'vivid'
   soundEnabled: true,
   volume: 0.30, // Softer, gentle volume

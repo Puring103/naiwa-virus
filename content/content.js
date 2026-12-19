@@ -10,10 +10,11 @@
   const DEFAULT_SETTINGS = {
     enabled: true,
     mode: 'mixed', // 'mixed' | 'image' | 'text' | 'peek'
-    targetCount: 3, // Default 3 active per page
-    autoRespawn: true, // Automatically hide a fresh one in a new spot after catching!
+    targetCount: 1, // Starts with 1 sneaky Naiwa; clicking it begins the escalating game!
+    gameMode: true, // Each click spawns more (+1 per catch) until the whole screen is filled!
+    autoRespawn: true, // Automatically hide fresh ones after catching!
     streamSpawn: true, // Automatically add fresh Naiwas as infinite-scroll / streaming feeds load!
-    camouflageLevel: 'subtle', // Deeper hiding by default
+    camouflageLevel: 'adaptive', // Mostly colorful Naiwas, subtle B&W only for stealth spots
     toneStyle: 'auto', // 'auto' | 'bw' | 'vivid'
     soundEnabled: true,
     volume: 0.30, // Gentle, comfortable volume
@@ -30,8 +31,16 @@
   const respawnTimers = new Set();
   let userClearedCurrentPage = false;
 
+  // Gamification state: starts with 1 sneaky Naiwa -> each click escalates until screen is flooded!
+  let gameStarted = false;
+  let gameWaveCount = 0;
+  let gameTargetActive = 1;
+  let swarmComplete = false;
+  const MAX_DOM_BEFORE_SWARM = 8;
+  const MAX_SWARM_CAP = 72;
+
   // Streaming / Infinite-scroll state
-  const MAX_ACTIVE_ON_PAGE = 12;
+  const MAX_ACTIVE_ON_PAGE = 72;
   let streamObserver = null;
   let streamDebounceTimer = null;
   let scrollDebounceTimer = null;
@@ -859,29 +868,115 @@
   }
 
   // =========================================================
-  // PURE 24-Frame Belly-Laugh + Softer Audio + Auto-Respawn!
+  // Swarm Tile ('swarm-tile'): fills viewport once game escalates!
+  // =========================================================
+  function spawnSwarmTile(customSize = null) {
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 720;
+    const size = customSize || Math.round(92 + Math.random() * Math.min(110, vw * 0.10) + Math.min(90, gameWaveCount * 4));
+    const left = Math.round(-size * 0.18 + Math.random() * (vw - size * 0.64));
+    const top = Math.round(-size * 0.18 + Math.random() * (vh - size * 0.64));
+    const rot = Math.round(-22 + Math.random() * 44);
+
+    const tile = document.createElement('div');
+    tile.className = 'nl-swarm-tile';
+    tile.setAttribute('data-nl-ui', 'true');
+    tile.style.cssText = [
+      'position:fixed',
+      `left:${left}px`,
+      `top:${top}px`,
+      `width:${size}px`,
+      `height:${size}px`,
+      `z-index:${2147483000 + Math.min(600, activeRecords.size)}`,
+      `transform:rotate(${rot}deg)`,
+      'cursor:pointer',
+      'user-select:none',
+      'pointer-events:auto',
+      'transition:transform 0.24s cubic-bezier(0.34,1.56,0.64,1), opacity 0.2s ease',
+      'filter:drop-shadow(0 8px 18px rgba(0,0,0,0.22))'
+    ].join(';');
+
+    const img = document.createElement('img');
+    const pool = ['headStare', 'stareFull', 'standing', 'peekHead'];
+    const key = pool[Math.floor(Math.random() * pool.length)];
+    img.src = settings.customIdleImage || window.NaiwaAssets.getImageUrl(key);
+    img.alt = '';
+    img.style.cssText = 'width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;';
+    const visuals = applyVisualStyle(img, getEffectiveBackgroundColor(document.body), {
+      forceColor: settings.toneStyle !== 'bw' && Math.random() < 0.88
+    });
+    tile.appendChild(img);
+    (document.documentElement || document.body).appendChild(tile);
+
+    const onInteract = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      triggerCatch(tile);
+    };
+    tile.addEventListener('click', onInteract, true);
+
+    activeRecords.set(tile, {
+      channel: 'swarm-tile',
+      el: tile,
+      focusEl: tile,
+      isMonochrome: visuals.isMonochrome,
+      restore: () => {
+        tile.removeEventListener('click', onInteract, true);
+        tile.remove();
+      }
+    });
+  }
+
+  // =========================================================
+  // PURE 24-Frame Belly-Laugh + Softer Audio + Escalating Game Respawn!
   // =========================================================
   function scheduleRespawnOne() {
     if (!settings.enabled || !settings.autoRespawn || userClearedCurrentPage) return;
     const host = window.location.hostname || '';
     if ((settings.disabledHosts || []).includes(host)) return;
 
-    const delay = 1800 + Math.floor(Math.random() * 1400);
+    const isGame = settings.gameMode !== false;
+    const desiredNow = isGame
+      ? Math.min(MAX_SWARM_CAP, gameTargetActive)
+      : Math.max(1, Number(settings.targetCount) || 3);
+
+    const delay = isGame
+      ? Math.max(180, 620 - gameWaveCount * 35)
+      : (1800 + Math.floor(Math.random() * 1400));
+
     const tid = setTimeout(() => {
       respawnTimers.delete(tid);
       if (!settings.enabled || !settings.autoRespawn || userClearedCurrentPage) return;
-      const targetC = Math.max(1, Number(settings.targetCount) || 3);
-      if (activeRecords.size >= targetC) return;
 
-      const picks = window.NaiwaPlacement.selectTargets(
-        settings,
-        Array.from(activeRecords.values()),
-        recentCooldown,
-        1
-      );
-      for (const t of picks) {
-        try { applyTarget(t); } catch (_) {}
+      const deficit = desiredNow - activeRecords.size;
+      if (deficit <= 0) return;
+
+      // First try real DOM weird spots until page hits MAX_DOM_BEFORE_SWARM
+      const domRoom = Math.max(0, MAX_DOM_BEFORE_SWARM - activeRecords.size);
+      const domToAdd = Math.min(deficit, domRoom);
+
+      if (domToAdd > 0) {
+        const picks = window.NaiwaPlacement.selectTargets(
+          settings,
+          Array.from(activeRecords.values()),
+          recentCooldown,
+          domToAdd
+        );
+        for (const t of picks) {
+          try { applyTarget(t); } catch (_) {}
+        }
       }
+
+      // Escalate into full-screen Naiwa swarm once game gets going!
+      const stillNeed = desiredNow - activeRecords.size;
+      if (isGame && stillNeed > 0) {
+        for (let i = 0; i < stillNeed; i++) {
+          spawnSwarmTile();
+        }
+      }
+
+      if (activeRecords.size >= MAX_SWARM_CAP) swarmComplete = true;
       updateBadge();
     }, delay);
     respawnTimers.add(tid);
@@ -969,7 +1064,21 @@
 
     // Do NOT mutate/remove `keyEl` before the laugh finishes; keep stage always visible above everything
     activeRecords.delete(keyEl);
+
+    // Game escalation: first click starts the game; EVERY click adds +1 more active Naiwa (accelerating near climax)!
+    if (settings.gameMode !== false) {
+      gameStarted = true;
+      gameWaveCount += 1;
+      const stepBoost = gameWaveCount <= 5 ? 1 : (gameWaveCount <= 8 ? 2 : 5);
+      gameTargetActive = Math.min(MAX_SWARM_CAP, Math.max(gameTargetActive + stepBoost, activeRecords.size + 1 + stepBoost));
+    }
+
     incrementCaughtCount().then(updateBadge);
+
+    // Immediately spawn the next wave while laughing so the user watches them multiply!
+    if (settings.gameMode !== false) {
+      scheduleRespawnOne();
+    }
 
     setTimeout(() => {
       if (frameTimer) {
@@ -980,7 +1089,9 @@
       stage.style.opacity = '0';
       stage.style.transform = 'scale(0.8)';
       record.restore();
-      scheduleRespawnOne();
+      if (settings.gameMode === false) {
+        scheduleRespawnOne();
+      }
     }, laughDurationMs);
 
     setTimeout(() => {
@@ -997,6 +1108,10 @@
       try { record.restore(); } catch (_) {}
     }
     activeRecords.clear();
+    gameStarted = false;
+    gameWaveCount = 0;
+    gameTargetActive = Math.max(1, Number(settings.targetCount) || 1);
+    swarmComplete = false;
     if (markCleared) userClearedCurrentPage = true;
     updateBadge();
   }
@@ -1314,6 +1429,12 @@
     },
     restoreAll: () => restoreAll(true),
     hint: pulseHint,
+    floodScreen: (count = 28) => {
+      for (let i = 0; i < count; i++) {
+        spawnSwarmTile(Math.round(110 + Math.random() * 145));
+      }
+      updateBadge();
+    },
     testLaughAudio: () => {
       if (window.NailongSound) {
         window.NailongSound.playLaugh(settings.customLaughAudio || '', 3000, settings.volume ?? 0.30);
@@ -1322,9 +1443,20 @@
     getStatus: () => ({
       hiddenCount: activeRecords.size,
       caughtCount: settings.caughtCount,
+      gameStarted,
+      gameWaveCount,
+      gameTargetActive,
+      swarmComplete,
       channels: Array.from(activeRecords.values()).map(r => r.channel)
     })
   };
+
+  // Allow Esc key to cleanly exit a flooded screen and restore the original webpage!
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && gameStarted && activeRecords.size > 0) {
+      restoreAll(true);
+    }
+  });
 
   // Global capture-phase hit-test fallback so clicking ANY visible Naiwa (even behind overlays/links/watermarks)
   // is GUARANTEED to trigger the belly-laugh popup animation!
