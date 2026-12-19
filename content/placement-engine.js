@@ -444,10 +444,26 @@ window.NaiwaPlacement = (function () {
    * across the whole visible page until EVERY cover, title, avatar, button & text block is replaced!
    */
   function selectTargets(settings, activeRecordsList = [], recentCooldownSet = new Set(), countOverride = null, options = {}) {
-    const desiredCount = Math.max(1, Math.min(80, Number(countOverride || settings.targetCount || 3)));
+    const desiredCount = Math.max(1, Math.min(110, Number(countOverride || settings.targetCount || 3)));
     const mode = settings.mode || 'mixed';
     const viewportOnly = Boolean(options.preferViewportOnly);
     const allowTightPacking = Boolean(options.allowTightPacking || desiredCount >= 5 || activeRecordsList.length >= 4);
+    const avoidPoints = Array.isArray(options.avoidPoints) ? options.avoidPoints : [];
+    const minAvoidDist = allowTightPacking ? 75 : 130;
+
+    function isTooCloseToAvoid(item) {
+      if (!avoidPoints.length || !item.rect) return false;
+      const cx = item.rect.left + item.rect.width / 2;
+      const cy = item.rect.top + item.rect.height / 2;
+      for (let i = 0; i < avoidPoints.length; i++) {
+        const pt = avoidPoints[i];
+        const dx = cx - pt.x;
+        const dy = cy - pt.y;
+        const r = i === 0 ? minAvoidDist * 1.35 : minAvoidDist;
+        if (dx * dx + dy * dy < r * r) return true;
+      }
+      return false;
+    }
 
     const blockedSet = new Set(recentCooldownSet);
     const activeChannels = new Set();
@@ -513,13 +529,10 @@ window.NaiwaPlacement = (function () {
         { key: 'cover', pool: covers }
       ].filter(p => p.pool.length > 0);
 
-      // Put fresh (currently unused) channels first!
-      const fresh = candidatePools.filter(p => !activeChannels.has(p.key));
+      // Put fresh (currently unused) channels first, shuffled so we never camp the same button bar!
+      const fresh = shuffle(candidatePools.filter(p => !activeChannels.has(p.key)));
       const used = shuffle(candidatePools.filter(p => activeChannels.has(p.key)));
-      // Shuffle only the lower-priority group slightly while keeping weird spots prominent
-      const topWeird = fresh.slice(0, 4);
-      const restFresh = shuffle(fresh.slice(4));
-      candidatePools = [...topWeird, ...restFresh, ...used];
+      candidatePools = [...fresh, ...used];
     } else if (mode === 'image') {
       candidatePools = shuffle([
         { key: 'video-cover', pool: videos },
@@ -543,13 +556,15 @@ window.NaiwaPlacement = (function () {
 
     // Tier 1: Round-robin across diverse REAL DOM pools (buttons, logos, titles, covers, avatars, text!)
     let safety = 0;
-    const maxRounds = allowTightPacking ? 80 : 20;
+    const maxRounds = allowTightPacking ? 120 : 24;
     while (chosen.length < desiredCount && candidatePools.length > 0 && safety < maxRounds) {
       safety++;
       let pickedAny = false;
       for (const entry of candidatePools) {
         if (chosen.length >= desiredCount) break;
-        const pick = pickFromPool(entry.pool, chosen, activeRecordsList, allowTightPacking);
+        const filteredPool = avoidPoints.length ? entry.pool.filter(it => !isTooCloseToAvoid(it)) : entry.pool;
+        const usePool = filteredPool.length > 0 ? filteredPool : entry.pool;
+        const pick = pickFromPool(usePool, chosen, activeRecordsList, allowTightPacking);
         if (pick) {
           chosen.push(assignDirection({ ...pick }));
           pickedAny = true;

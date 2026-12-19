@@ -30,17 +30,18 @@
   const recentCooldown = new Set();
   const respawnTimers = new Set();
   let activeLaughSession = null;
+  const lastClickedPoints = [];
   let userClearedCurrentPage = false;
 
-  // Gamification state: starts with 1 sneaky Naiwa -> each click replaces MORE real DOM elements!
+  // Gamification state: starts with 1 sneaky Naiwa -> clicking triggers rapid fission (1->2, then escalating up to 110!)
   let gameStarted = false;
   let gameWaveCount = 0;
   let gameTargetActive = 1;
   let swarmComplete = false;
-  const MAX_DOM_REPLACE_CAP = 72;
+  const MAX_DOM_REPLACE_CAP = 110;
 
   // Streaming / Infinite-scroll state
-  const MAX_ACTIVE_ON_PAGE = 72;
+  const MAX_ACTIVE_ON_PAGE = 110;
   let streamObserver = null;
   let streamDebounceTimer = null;
   let scrollDebounceTimer = null;
@@ -92,7 +93,7 @@
   function addCooldown(el) {
     if (!el || el.nodeType !== 1) return;
     recentCooldown.add(el);
-    setTimeout(() => recentCooldown.delete(el), 30000);
+    setTimeout(() => recentCooldown.delete(el), 90000);
   }
 
   // =========================================================
@@ -915,7 +916,7 @@
       : Math.max(1, Number(settings.targetCount) || 3);
 
     const delay = isGame
-      ? 260
+      ? 140
       : (2200 + Math.floor(Math.random() * 1400));
 
     const tid = setTimeout(() => {
@@ -932,7 +933,8 @@
         deficit,
         {
           preferViewportOnly: isGame,
-          allowTightPacking: isGame && (gameWaveCount >= 3 || desiredNow >= 5)
+          allowTightPacking: isGame && (gameWaveCount >= 2 || desiredNow >= 4),
+          avoidPoints: lastClickedPoints
         }
       );
 
@@ -942,8 +944,8 @@
         return;
       }
 
-      // Gently stagger replacements right after each click so growth feels tied to player action!
-      const staggerMs = isGame && gameWaveCount >= 8 ? 110 : 210;
+      // Snappy binary fission stagger so 1->2 (and later waves) pop visibly across fresh spots!
+      const staggerMs = isGame ? (gameWaveCount >= 7 ? 55 : 95) : 320;
       picks.forEach((t, idx) => {
         if (idx === 0) {
           try { applyTarget(t); } catch (_) {}
@@ -982,6 +984,10 @@
     const size = Math.max(195, Math.min(275, Math.max(rect.width, rect.height) * 1.2));
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
+
+    // Remember recent clicked coordinates so newly fissioned Naiwas ALWAYS spawn somewhere else!
+    lastClickedPoints.unshift({ x: cx, y: cy });
+    if (lastClickedPoints.length > 8) lastClickedPoints.pop();
 
     const left = Math.max(12, Math.min(window.innerWidth - size - 12, cx - size / 2));
     const top = Math.max(12, Math.min(window.innerHeight - size - 12, cy - size / 2));
@@ -1052,13 +1058,13 @@
     // Do NOT mutate/remove `keyEl` before the laugh finishes; keep stage always visible above everything
     activeRecords.delete(keyEl);
 
-    // Pure click-driven viral escalation:
-    // Clicks 1-5: strict +1 (clear cause & effect) -> Clicks 6-9: +2 -> Clicks 10+: +4 (unstoppable panic!)
+    // True click-driven binary fission -> exponential outbreak up to 110 real DOM elements!
+    // Click 1-4: click 1, spawn 2 (net +1) -> Click 5-8: spawn 3 (net +2) -> Click 9+: spawn 5..8 (explodes!)
     if (settings.gameMode !== false) {
       gameStarted = true;
       gameWaveCount += 1;
-      const stepBoost = gameWaveCount <= 5 ? 1 : (gameWaveCount <= 9 ? 2 : 4);
-      gameTargetActive = Math.min(MAX_DOM_REPLACE_CAP, gameTargetActive + stepBoost);
+      const netGain = gameWaveCount <= 4 ? 1 : (gameWaveCount <= 8 ? 2 : (gameWaveCount <= 12 ? 4 : 7));
+      gameTargetActive = Math.min(MAX_DOM_REPLACE_CAP, Math.max(gameTargetActive + netGain, activeRecords.size + 1 + netGain));
     }
 
     incrementCaughtCount().then(updateBadge);
@@ -1134,6 +1140,7 @@
     gameWaveCount = 0;
     gameTargetActive = Math.max(1, Number(settings.targetCount) || 1);
     swarmComplete = false;
+    lastClickedPoints.length = 0;
     if (markCleared) userClearedCurrentPage = true;
     updateBadge();
   }
