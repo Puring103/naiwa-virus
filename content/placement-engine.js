@@ -408,43 +408,46 @@ window.NaiwaPlacement = (function () {
     return list.sort((a, b) => b.score - a.score);
   }
 
-  function hasSpatialConflict(candidate, chosenList, activeElements) {
+  function hasSpatialConflict(candidate, chosenList, activeElements, allowTightPacking = false) {
     if (!candidate.el) return false;
     const allExisting = [...chosenList, ...activeElements];
     for (const item of allExisting) {
       const otherEl = item.el || item;
       if (!otherEl || otherEl.nodeType !== 1) continue;
       if (otherEl === candidate.el) return true;
-      // Don't block a page-bg-lurk just because children inside <main> hold other items
       if (candidate.channel !== 'page-bg-lurk' && item.channel !== 'page-bg-lurk') {
         if (otherEl.contains(candidate.el) || candidate.el.contains(otherEl)) return true;
       }
-      const r1 = candidate.rect;
-      const r2 = item.rect || (otherEl.getBoundingClientRect ? otherEl.getBoundingClientRect() : null);
-      if (r1 && r2 && candidate.channel !== 'page-bg-lurk' && item.channel !== 'page-bg-lurk') {
-        const dx = (r1.left + r1.width / 2) - (r2.left + r2.width / 2);
-        const dy = (r1.top + r1.height / 2) - (r2.top + r2.height / 2);
-        if (Math.hypot(dx, dy) < 84) return true;
+      if (!allowTightPacking) {
+        const r1 = candidate.rect;
+        const r2 = item.rect || (otherEl.getBoundingClientRect ? otherEl.getBoundingClientRect() : null);
+        if (r1 && r2 && candidate.channel !== 'page-bg-lurk' && item.channel !== 'page-bg-lurk') {
+          const dx = (r1.left + r1.width / 2) - (r2.left + r2.width / 2);
+          const dy = (r1.top + r1.height / 2) - (r2.top + r2.height / 2);
+          if (Math.hypot(dx, dy) < 84) return true;
+        }
       }
     }
     return false;
   }
 
-  function pickFromPool(pool, chosenList, activeElements) {
-    const eligible = pool.slice(0, 14).filter(c => !hasSpatialConflict(c, chosenList, activeElements));
+  function pickFromPool(pool, chosenList, activeElements, allowTightPacking = false) {
+    const scanLimit = allowTightPacking ? pool.length : Math.min(18, pool.length);
+    const eligible = pool.slice(0, scanLimit).filter(c => !hasSpatialConflict(c, chosenList, activeElements, allowTightPacking));
     if (eligible.length === 0) return null;
-    return eligible[Math.floor(Math.random() * Math.min(5, eligible.length))];
+    return eligible[Math.floor(Math.random() * Math.min(allowTightPacking ? 8 : 5, eligible.length))];
   }
 
   /**
-   * Selects `desiredCount` targets across ALL available channels.
-   * options.preferViewportOnly: when true (for infinite-scroll/streaming batches),
-   * ONLY picks fresh elements near the user's current scroll viewport (never falls back to viewport-peek).
+   * Selects `desiredCount` targets across ALL available real DOM channels.
+   * When `desiredCount > 6` or `options.allowTightPacking`, allows replacing neighboring elements
+   * across the whole visible page until EVERY cover, title, avatar, button & text block is replaced!
    */
   function selectTargets(settings, activeRecordsList = [], recentCooldownSet = new Set(), countOverride = null, options = {}) {
-    const desiredCount = Math.max(1, Math.min(10, Number(countOverride || settings.targetCount || 3)));
+    const desiredCount = Math.max(1, Math.min(80, Number(countOverride || settings.targetCount || 3)));
     const mode = settings.mode || 'mixed';
     const viewportOnly = Boolean(options.preferViewportOnly);
+    const allowTightPacking = Boolean(options.allowTightPacking || desiredCount >= 5 || activeRecordsList.length >= 4);
 
     const blockedSet = new Set(recentCooldownSet);
     const activeChannels = new Set();
@@ -538,14 +541,15 @@ window.NaiwaPlacement = (function () {
       ].filter(p => p.pool.length > 0));
     }
 
-    // Tier 1: Round-robin across diverse pools
+    // Tier 1: Round-robin across diverse REAL DOM pools (buttons, logos, titles, covers, avatars, text!)
     let safety = 0;
-    while (chosen.length < desiredCount && candidatePools.length > 0 && safety < 20) {
+    const maxRounds = allowTightPacking ? 80 : 20;
+    while (chosen.length < desiredCount && candidatePools.length > 0 && safety < maxRounds) {
       safety++;
       let pickedAny = false;
       for (const entry of candidatePools) {
         if (chosen.length >= desiredCount) break;
-        const pick = pickFromPool(entry.pool, chosen, activeRecordsList);
+        const pick = pickFromPool(entry.pool, chosen, activeRecordsList, allowTightPacking);
         if (pick) {
           chosen.push(assignDirection({ ...pick }));
           pickedAny = true;

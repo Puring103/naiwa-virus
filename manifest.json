@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "奶蛙躲猫猫 (Naiwa Hide & Seek)",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "在浏览任意网页时自动藏入 1~3 只原版奶蛙（绿眼凝视头像、背景自适应封面、文字字符画、卡片探头与页边保底），点击触发原版奶蛙捧腹大笑动图与原声魔性笑声后无痕恢复！",
   "permissions": [
     "storage",
