@@ -1,15 +1,15 @@
 {
   "manifest_version": 3,
-  "name": "奶龙病毒 (Nailong Virus)",
-  "version": "2.3.0",
-  "description": "点掉一只奶龙后，它会慢慢把网页上的真实按钮、Logo、标题、头像、封面与文字越换越多，直到整个网页被奶龙感染！按 Esc 或点「全部复原」可瞬间清毒。",
+  "name": "奶娃病毒 (Naiwa Virus)",
+  "version": "2.4.0",
+  "description": "别人：用AI解决黎曼猜想；我：用AI做奶龙病毒。每点掉一只奶娃都会引发更多真实网页元素被替换，越点越失控，按 Esc 一键清毒！",
   "permissions": [
     "storage",
     "activeTab"
   ],
   "action": {
     "default_popup": "popup/popup.html",
-    "default_title": "奶龙病毒",
+    "default_title": "奶娃病毒",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",

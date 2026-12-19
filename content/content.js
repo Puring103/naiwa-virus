@@ -37,10 +37,10 @@
   let gameWaveCount = 0;
   let gameTargetActive = 1;
   let swarmComplete = false;
-  const MAX_DOM_REPLACE_CAP = 64;
+  const MAX_DOM_REPLACE_CAP = 72;
 
   // Streaming / Infinite-scroll state
-  const MAX_ACTIVE_ON_PAGE = 64;
+  const MAX_ACTIVE_ON_PAGE = 72;
   let streamObserver = null;
   let streamDebounceTimer = null;
   let scrollDebounceTimer = null;
@@ -930,7 +930,10 @@
         Array.from(activeRecords.values()),
         recentCooldown,
         deficit,
-        { allowTightPacking: isGame && (gameWaveCount >= 3 || desiredNow >= 5) }
+        {
+          preferViewportOnly: isGame,
+          allowTightPacking: isGame && (gameWaveCount >= 3 || desiredNow >= 5)
+        }
       );
 
       if (picks.length === 0 || activeRecords.size >= MAX_DOM_REPLACE_CAP) {
@@ -939,8 +942,8 @@
         return;
       }
 
-      // Gently replace one real element right after each click so growth feels 100% tied to player action!
-      const staggerMs = 240;
+      // Gently stagger replacements right after each click so growth feels tied to player action!
+      const staggerMs = isGame && gameWaveCount >= 8 ? 110 : 210;
       picks.forEach((t, idx) => {
         if (idx === 0) {
           try { applyTarget(t); } catch (_) {}
@@ -1049,11 +1052,13 @@
     // Do NOT mutate/remove `keyEl` before the laugh finishes; keep stage always visible above everything
     activeRecords.delete(keyEl);
 
-    // Strict 1-to-1 player-click escalation: EVERY click increases the replaced count by +1!
+    // Pure click-driven viral escalation:
+    // Clicks 1-5: strict +1 (clear cause & effect) -> Clicks 6-9: +2 -> Clicks 10+: +4 (unstoppable panic!)
     if (settings.gameMode !== false) {
       gameStarted = true;
       gameWaveCount += 1;
-      gameTargetActive = Math.min(MAX_DOM_REPLACE_CAP, gameTargetActive + 1);
+      const stepBoost = gameWaveCount <= 5 ? 1 : (gameWaveCount <= 9 ? 2 : 4);
+      gameTargetActive = Math.min(MAX_DOM_REPLACE_CAP, gameTargetActive + stepBoost);
     }
 
     incrementCaughtCount().then(updateBadge);
