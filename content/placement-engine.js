@@ -125,7 +125,7 @@ window.NaiwaPlacement = (function () {
   // ------------------------------------------------------------------
   function scanLogos(blockedSet) {
     const list = [];
-    const headerRoots = document.querySelectorAll('header, nav, [role="banner"], .navbar, .topbar, .site-header');
+    const headerRoots = document.querySelectorAll('header, nav, [role="banner"], .navbar, .topbar, .site-header, .bili-header, .bili-header__bar, .mini-header');
     const seen = new Set();
 
     for (const root of headerRoots) {
@@ -166,23 +166,24 @@ window.NaiwaPlacement = (function () {
   // ------------------------------------------------------------------
   function scanTitles(blockedSet) {
     const list = [];
-    const nodes = document.querySelectorAll('h1, h2, h3, [class*="title"], [class*="heading"]');
+    const nodes = document.querySelectorAll('h1, h2, h3, h4, [class*="title"], [class*="heading"], [class*="info--tit"], [class*="info--author"], .channel-link');
     for (const el of nodes) {
       if (blockedSet.has(el)) continue;
-      if (el.closest(INTERACTIVE_FORBIDDEN)) continue;
-      if (el.closest('nav, [role="menu"]')) continue;
+      if (el.closest('[data-nl-ui="true"], input, textarea, select, form, [contenteditable="true"]')) continue;
+      if (el.closest('[role="menu"]')) continue;
       if (!isElementVisible(el, el.closest('header') !== null)) continue;
       if (el.querySelector('img, svg, input, button, select, video, h1, h2, h3')) continue;
       if (el.children.length > 3) continue;
 
       const text = (el.textContent || '').trim();
-      if (text.length < 4 || text.length > 72) continue;
+      if (text.length < 3 || text.length > 72) continue;
 
       const rect = el.getBoundingClientRect();
-      if (rect.width < 80 || rect.height < 16 || rect.height > 120) continue;
+      if (rect.width < 46 || rect.height < 14 || rect.height > 120) continue;
 
       let score = scoreViewportPriority(rect);
       if (el.tagName === 'H1' || el.tagName === 'H2' || el.tagName === 'H3') score += 28;
+      if (/tit|title|heading/i.test(metaString(el))) score += 18;
       if (isInMainContent(el)) score += 14;
 
       list.push({ el, channel: 'title-swap', score, rect });
@@ -485,7 +486,7 @@ window.NaiwaPlacement = (function () {
     };
 
     const buttons = (mode === 'mixed' || mode === 'peek') ? filterNearViewport(scanActionButtons(blockedSet)) : [];
-    const logos = (!viewportOnly && (mode === 'mixed' || mode === 'image')) ? scanLogos(blockedSet) : [];
+    const logos = (mode === 'mixed' || mode === 'image') ? filterNearViewport(scanLogos(blockedSet)) : [];
     const titles = (mode === 'mixed' || mode === 'text') ? filterNearViewport(scanTitles(blockedSet)) : [];
     const videos = (mode === 'mixed' || mode === 'image') ? filterNearViewport(scanVideos(blockedSet)) : [];
     const bgZones = (mode === 'mixed' || mode === 'peek') ? filterNearViewport(scanBackgroundZones(blockedSet)) : [];
@@ -499,6 +500,9 @@ window.NaiwaPlacement = (function () {
     const watermarkPool = rawTexts.filter(t => t.rect.height >= 50).map(t => ({ ...t, channel: 'text-watermark' }));
 
     const chosen = [];
+    if (options.preferLogoFirst && logos.length > 0) {
+      chosen.push({ ...logos[0] });
+    }
 
     function assignDirection(item) {
       if (item.channel === 'edge-peek') {

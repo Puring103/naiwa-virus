@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "奶娃病毒 (Naiwa Virus)",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "description": "别人：用AI解决黎曼猜想；我：用AI做奶龙病毒。每点掉一只奶娃都会引发更多真实网页元素被替换，越点越失控，按 Esc 一键清毒！",
   "permissions": [
     "storage",

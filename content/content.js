@@ -1456,6 +1456,37 @@
       if (overrideSettings) settings = { ...settings, ...overrideSettings };
       rehideAll();
     },
+    swapLogoFirst: () => {
+      restoreAll(false);
+      // Explicitly prefer the main brand logo in the top-left header (e.g. Bilibili SVG logo)
+      const explicitLogo = document.querySelector(
+        'svg.logo-img, .inner-logo, .bili-header__bar .header-entry-mini svg, .bili-header__bar a[href*="bilibili.com"] svg, .bili-header__banner svg, header a[href="/"] svg, header a[href="/"] img'
+      );
+      if (explicitLogo) {
+        const r = explicitLogo.getBoundingClientRect();
+        if (r.width >= 20 && r.height >= 16 && r.top >= -10 && r.top <= 160) {
+          try {
+            disguiseLogo(explicitLogo);
+            userClearedCurrentPage = false;
+            updateBadge();
+            return activeRecords.size;
+          } catch (_) {}
+        }
+      }
+      const picks = window.NaiwaPlacement.selectTargets(
+        { ...settings, mode: 'mixed' },
+        [],
+        new Set(),
+        1,
+        { preferLogoFirst: true }
+      );
+      if (picks.length > 0) {
+        try { applyTarget(picks[0]); } catch (_) {}
+      }
+      userClearedCurrentPage = false;
+      updateBadge();
+      return activeRecords.size;
+    },
     restoreAll: () => restoreAll(true),
     hint: pulseHint,
     floodReplace: (count = 20) => {
