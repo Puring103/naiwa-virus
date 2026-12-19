@@ -29,6 +29,7 @@
   const activeRecords = new Map();
   const recentCooldown = new Set();
   const respawnTimers = new Set();
+  let activeLaughSession = null;
   let userClearedCurrentPage = false;
 
   // Gamification state: starts with 1 sneaky Naiwa -> each click replaces MORE real DOM elements!
@@ -871,6 +872,13 @@
   // (No floating stickers — strictly replaces real buttons, logos, titles,
   //  covers, avatars, paragraphs, and card edges across the entire page!)
   // =========================================================
+  function dismissActiveLaugh() {
+    if (!activeLaughSession) return;
+    const prev = activeLaughSession;
+    activeLaughSession = null;
+    try { prev.cancel(); } catch (_) {}
+  }
+
   function scheduleRespawnOne() {
     if (!settings.enabled || !settings.autoRespawn || userClearedCurrentPage) return;
     const host = window.location.hostname || '';
@@ -882,8 +890,8 @@
       : Math.max(1, Number(settings.targetCount) || 3);
 
     const delay = isGame
-      ? Math.max(160, 560 - gameWaveCount * 35)
-      : (1800 + Math.floor(Math.random() * 1400));
+      ? Math.max(950, 1800 - gameWaveCount * 90)
+      : (2200 + Math.floor(Math.random() * 1400));
 
     const tid = setTimeout(() => {
       respawnTimers.delete(tid);
@@ -897,16 +905,35 @@
         Array.from(activeRecords.values()),
         recentCooldown,
         deficit,
-        { allowTightPacking: isGame && (gameWaveCount >= 2 || desiredNow >= 5) }
+        { allowTightPacking: isGame && (gameWaveCount >= 3 || desiredNow >= 5) }
       );
-      for (const t of picks) {
-        try { applyTarget(t); } catch (_) {}
-      }
 
       if (picks.length === 0 || activeRecords.size >= MAX_DOM_REPLACE_CAP) {
         swarmComplete = true;
+        updateBadge();
+        return;
       }
-      updateBadge();
+
+      // Gradually spread the virus: replace one real DOM element at a time instead of all at once!
+      const staggerMs = isGame ? Math.max(260, 480 - gameWaveCount * 18) : 400;
+      picks.forEach((t, idx) => {
+        if (idx === 0) {
+          try { applyTarget(t); } catch (_) {}
+          updateBadge();
+          return;
+        }
+        const stid = setTimeout(() => {
+          respawnTimers.delete(stid);
+          if (!settings.enabled || !settings.autoRespawn || userClearedCurrentPage) return;
+          if (activeRecords.size >= MAX_DOM_REPLACE_CAP) {
+            swarmComplete = true;
+            return;
+          }
+          try { applyTarget(t); } catch (_) {}
+          updateBadge();
+        }, idx * staggerMs);
+        respawnTimers.add(stid);
+      });
     }, delay);
     respawnTimers.add(tid);
   }
@@ -915,6 +942,9 @@
     const record = activeRecords.get(keyEl);
     if (!record || record.catching) return;
     record.catching = true;
+
+    // Immediately close any previous laugh animation so it never interferes with the new one!
+    dismissActiveLaugh();
 
     // Remember this spot on cooldown so auto-respawn picks a fresh new corner/element!
     addCooldown(record.el);
@@ -994,22 +1024,49 @@
     // Do NOT mutate/remove `keyEl` before the laugh finishes; keep stage always visible above everything
     activeRecords.delete(keyEl);
 
-    // Game escalation: first click starts the game; EVERY click replaces MORE real DOM elements!
+    // Game escalation: first click starts the virus; each click slowly replaces MORE real DOM elements!
     if (settings.gameMode !== false) {
       gameStarted = true;
       gameWaveCount += 1;
-      const stepBoost = gameWaveCount <= 3 ? 1 : (gameWaveCount <= 6 ? 2 : 4);
+      const stepBoost = gameWaveCount <= 4 ? 1 : (gameWaveCount <= 8 ? 2 : 3);
       gameTargetActive = Math.min(MAX_DOM_REPLACE_CAP, Math.max(gameTargetActive + stepBoost, activeRecords.size + 1 + stepBoost));
     }
 
     incrementCaughtCount().then(updateBadge);
 
-    // Immediately spawn the next wave while laughing so the user watches them multiply!
+    let finished = false;
+    let fadeOutTimer = null;
+    let removeTimer = null;
+
+    const session = {
+      cancel: () => {
+        if (finished) return;
+        finished = true;
+        if (frameTimer) {
+          clearInterval(frameTimer);
+          frameTimer = null;
+        }
+        if (fadeOutTimer) {
+          clearTimeout(fadeOutTimer);
+          fadeOutTimer = null;
+        }
+        if (removeTimer) {
+          clearTimeout(removeTimer);
+          removeTimer = null;
+        }
+        stage.remove();
+        try { record.restore(); } catch (_) {}
+      }
+    };
+    activeLaughSession = session;
+
+    // Gently schedule the next wave of replacements while laughing
     if (settings.gameMode !== false) {
       scheduleRespawnOne();
     }
 
-    setTimeout(() => {
+    fadeOutTimer = setTimeout(() => {
+      if (finished) return;
       if (frameTimer) {
         clearInterval(frameTimer);
         frameTimer = null;
@@ -1017,13 +1074,16 @@
       stage.style.transition = 'opacity 0.28s ease, transform 0.28s ease';
       stage.style.opacity = '0';
       stage.style.transform = 'scale(0.8)';
-      record.restore();
+      try { record.restore(); } catch (_) {}
       if (settings.gameMode === false) {
         scheduleRespawnOne();
       }
     }, laughDurationMs);
 
-    setTimeout(() => {
+    removeTimer = setTimeout(() => {
+      if (finished) return;
+      finished = true;
+      if (activeLaughSession === session) activeLaughSession = null;
       stage.remove();
     }, laughDurationMs + 340);
   }
@@ -1033,6 +1093,10 @@
   // =========================================================
   function restoreAll(markCleared = false) {
     clearRespawnTimers();
+    dismissActiveLaugh();
+    if (window.NailongSound) {
+      try { window.NailongSound.stop(); } catch (_) {}
+    }
     for (const record of activeRecords.values()) {
       try { record.restore(); } catch (_) {}
     }
