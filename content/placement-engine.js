@@ -349,11 +349,11 @@ window.NaiwaPlacement = (function () {
   // ------------------------------------------------------------------
   function scanTextBlocks(blockedSet, relaxed = false) {
     const selector = relaxed
-      ? 'p, blockquote, figcaption, li, dd, article div, main div, section div'
-      : 'p, blockquote, article div, main div, section p, li, dd';
-    const minChars = relaxed ? 12 : 24;
-    const minW = relaxed ? 140 : 185;
-    const minH = relaxed ? 22 : 30;
+      ? 'p, blockquote, figcaption, li, dd, article div, main div, section div, [class*="info--desc"], [class*="info--date"], [class*="info--author"]'
+      : 'p, blockquote, article div, main div, section p, li, dd, [class*="info--tit"], [class*="info--author"], [class*="info--date"]';
+    const minChars = relaxed ? 6 : 10;
+    const minW = relaxed ? 80 : 100;
+    const minH = relaxed ? 16 : 20;
     const list = [];
 
     for (const el of document.querySelectorAll(selector)) {
